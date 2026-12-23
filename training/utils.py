@@ -48,7 +48,12 @@ class JSONTrainer(Trainer):
 
         self.model.eval()
 
+        eos_token_ids = self.model.generation_config.eos_token_id
+        if not isinstance(eos_token_ids, list):
+            eos_token_ids = [eos_token_ids]
+
         preds = []
+        finished = []
 
         for batch in dataloader:
 
@@ -59,14 +64,20 @@ class JSONTrainer(Trainer):
             generated_ids_trimmed = [
             out_ids[len(in_ids) :] for in_ids, out_ids in zip(batch['input_ids'], generated_ids)
             ]
+            eos = torch.tensor(eos_token_ids, device=generated_ids.device)
+            finished.extend(bool(torch.isin(ids, eos).any()) for ids in generated_ids_trimmed)
             output_text = self.processing_class.batch_decode(
             generated_ids_trimmed, skip_special_tokens=True, clean_up_tokenization_spaces=False
             )
             preds.extend(output_text)
 
-        json_valid_rate = calculate_json_valid_rate(preds)
+        completed = [p for p, ok in zip(preds, finished) if ok]
+        truncated = len(preds) - len(completed)
 
-        metrics = {f"{metric_key_prefix}_json_valid_rate": json_valid_rate}
+        metrics = {
+            f"{metric_key_prefix}_json_valid_rate": calculate_json_valid_rate(completed),
+            f"{metric_key_prefix}_truncated_rate": truncated / len(preds) if preds else 0.0,
+        }
 
         return EvalLoopOutput(
             predictions=preds,

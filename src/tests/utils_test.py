@@ -10,6 +10,8 @@ from training.utils import (
 )
 from transformers.trainer_utils import EvalLoopOutput
 
+EOS_TOKEN_ID = 99
+
 
 class TestIsValidJson:
     def test_valid_json_dict(self):
@@ -97,10 +99,11 @@ class TestJSONTrainerEvaluationLoop:
         model.eval = MagicMock()
 
         generated_ids = [
-            torch.tensor([[1, 2, 3, 10, 11, 12], [4, 5, 6, 13, 14, 15]]),
-            torch.tensor([[7, 8, 9, 16, 17, 18], [19, 20, 21, 22, 23, 24]]),
+            torch.tensor([[1, 2, 3, 10, 11, EOS_TOKEN_ID], [4, 5, 6, 13, 14, EOS_TOKEN_ID]]),
+            torch.tensor([[7, 8, 9, 16, 17, EOS_TOKEN_ID], [19, 20, 21, 22, 23, EOS_TOKEN_ID]]),
         ]
         model.generate = MagicMock(side_effect=generated_ids)
+        model.generation_config.eos_token_id = [EOS_TOKEN_ID, 98]
 
         processing_class = MagicMock()
         # batch_decode возвращает список строк для каждого батча
@@ -219,3 +222,34 @@ class TestJSONTrainerEvaluationLoop:
         trainer.model.generate.assert_called_once()
         call_kwargs = trainer.model.generate.call_args.kwargs
         assert call_kwargs['max_new_tokens'] == 1024
+
+    def test_truncated_generation_not_counted_as_invalid(self):
+        trainer = self._make_trainer(preds_texts=['not json', '{"b": 2}'])
+        trainer.model.generation_config.eos_token_id = EOS_TOKEN_ID
+        trainer.model.generate = MagicMock(
+            side_effect=[torch.tensor([[1, 2, 3, 10, 11, 12], [4, 5, 6, 13, 14, EOS_TOKEN_ID]])]
+        )
+
+        result = trainer.evaluation_loop(
+            dataloader=self._make_dataloader(num_batches=1),
+            description='eval',
+            metric_key_prefix='eval',
+        )
+
+        assert result.metrics['eval_json_valid_rate'] == pytest.approx(1.0)
+        assert result.metrics['eval_truncated_rate'] == pytest.approx(0.5)
+        assert result.predictions == ['not json', '{"b": 2}']
+        assert result.num_samples == 2
+
+    def test_empty_dataloader(self):
+        trainer = self._make_trainer(preds_texts=[])
+
+        result = trainer.evaluation_loop(
+            dataloader=self._make_dataloader(num_batches=0),
+            description='eval',
+            metric_key_prefix='eval',
+        )
+
+        assert result.metrics['eval_json_valid_rate'] == 0.0
+        assert result.metrics['eval_truncated_rate'] == 0.0
+        trainer.model.generate.assert_not_called()
