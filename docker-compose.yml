@@ -40,13 +40,17 @@ services:
       start_period: 600s
     restart: unless-stopped
 
-  chainlit:
+  bot:
     build:
       context: ./deployment
-    container_name: chainlit-ui
+    container_name: tg-bot
     ports:
-      - "${CHAINLIT_PORT}:8000"
+      - "${WEBAPP_PORT}:8000"
     environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      WEBHOOK_BASE_URL: ${WEBHOOK_BASE_URL}
+      WEBHOOK_PATH: ${WEBHOOK_PATH}
+      WEBHOOK_SECRET_TOKEN: ${WEBHOOK_SECRET_TOKEN}
       MODEL_URL: http://inference:8000
       DB_HOST: db
       DB_USER: ${DB_USER}

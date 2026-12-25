@@ -27,6 +27,7 @@ class Receipt(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     time: Mapped[datetime.datetime] = mapped_column(TIMESTAMP(timezone=True), default=lambda : datetime.datetime.now(datetime.timezone.utc))
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id',ondelete='CASCADE'))
+    purchase_date: Mapped[datetime.datetime | None] = mapped_column(TIMESTAMP(timezone=True), nullable=True, default=None)
     shop_name: Mapped[str] = mapped_column(default='')
     total: Mapped[float] = mapped_column(default=0.0)
     products: Mapped[dict] = mapped_column(JSON, default=dict)

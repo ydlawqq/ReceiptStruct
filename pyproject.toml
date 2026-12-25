@@ -32,6 +32,8 @@ dependencies = [
 dev = [
     "pytest",
     "pytest-asyncio",
+    "optuna>=3.6",
+    "nbformat",
 ]
 
 [project.scripts]
@@ -44,7 +46,7 @@ include = ["src*", "training*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
-testpaths = ["src/tests"]
+testpaths = ["src/tests", "deployment/tests"]
 markers = [
     "slow: тесты, требующие загрузки тяжёлых моделей (запуск: pytest -m slow)",
 ]
