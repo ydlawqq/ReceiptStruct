@@ -10,3 +10,9 @@ __pycache__/
 dist/
 build/
 .env
+
+# Гиперпараметрический поиск (Optuna): sqlite-база, графики, чекпойнты trials
+training/experiments/hyperopt_results/
+
+# Артефакты агента
+.omo/
