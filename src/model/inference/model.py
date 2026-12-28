@@ -35,9 +35,7 @@ class VLMModel:
     def _load_model(self, quant: bool = True):
         base_model = self._load_base_model(quant)
 
-        # Абсолютный путь важнее относительного: в контейнере рабочая
-        # директория может отличаться, а относительные пути из YAML
-        # тогда ведут в никуда.
+        
         adapters_dir = os.getenv("ADAPTERS_DIR", self.config.model.adapters_dir)
         logger.info("Загрузка адаптеров PEFT из %s...", adapters_dir)
         model = PeftModel.from_pretrained(base_model, adapters_dir)
